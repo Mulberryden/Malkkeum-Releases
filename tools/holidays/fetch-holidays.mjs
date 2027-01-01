@@ -11,6 +11,16 @@ const ENDPOINT = 'https://apis.data.go.kr/B090041/openapi/service/SpcdeInfoServi
 const OUT_FILE = process.env.OUT_FILE || 'holidays.json';
 const MIN_PER_YEAR = 10; // 정상적인 한 해는 최소 이 정도(신정·설·삼일절 … 성탄절)는 됩니다.
 
+// 정부 데이터의 이름을 화면에 쓰기 좋게 다듬습니다(예: "1월1일"→"신정", "대체공휴일(설날)"→"설날 대체공휴일").
+export function normalizeName(raw) {
+  const name = String(raw || '').trim();
+  if (/^1월\s*1일$/.test(name)) return '신정';
+  if (name === '기독탄신일') return '성탄절';
+  const sub = name.match(/^대체공휴일\((.+)\)$/);
+  if (sub) return `${normalizeName(sub[1])} 대체공휴일`;
+  return name;
+}
+
 export function classify(name) {
   if (/대체/.test(name)) return 'substitute';
   if (/임시|선거|투표/.test(name)) return 'temporary';
@@ -25,7 +35,7 @@ export function toEntries(items) {
     const loc = String(it.locdate || '');
     if (!/^\d{8}$/.test(loc)) continue;
     const date = `${loc.slice(0, 4)}-${loc.slice(4, 6)}-${loc.slice(6, 8)}`;
-    const name = String(it.dateName || '').trim();
+    const name = normalizeName(it.dateName);
     if (!name) continue;
     const prev = byDate.get(date);
     byDate.set(date, prev ? { ...prev, name: prev.name.includes(name) ? prev.name : `${prev.name} · ${name}`.slice(0, 20) } : { date, name: name.slice(0, 20), kind: classify(name) });
